@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     region: virginia
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @craftique/shared build && pnpm --filter @craftique/api exec prisma generate && pnpm --filter @craftique/api build
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @craftique/shared build && pnpm --filter @craftique/api exec prisma generate && pnpm --filter @craftique/api build
     startCommand: pnpm --filter @craftique/api start
     healthCheckPath: /v1/health
     envVars:
