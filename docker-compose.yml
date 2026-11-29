@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: craftique-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: craftique_migrator
+      POSTGRES_PASSWORD: craftique_migrator_dev_pass
+      POSTGRES_DB: craftique
+    ports:
+      - "5433:5432"
+    volumes:
+      - craftique_pg_data:/var/lib/postgresql/data
+      - ./infra/postgres/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U craftique_migrator -d craftique"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: craftique-redis
+    restart: unless-stopped
+    command:
+      - "redis-server"
+      - "--requirepass"
+      - "craftique_redis_dev_pass"
+      - "--maxmemory"
+      - "256mb"
+      - "--maxmemory-policy"
+      - "noeviction"
+      - "--appendonly"
+      - "yes"
+    ports:
+      - "6380:6379"
+    volumes:
+      - craftique_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "craftique_redis_dev_pass", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  craftique_pg_data:
+  craftique_redis_data:

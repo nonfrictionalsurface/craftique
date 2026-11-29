@@ -1,0 +1,21 @@
+{
+  "name": "craftique-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "dev:api": "pnpm --filter @craftique/api dev",
+    "db:migrate": "pnpm --filter @craftique/api db:migrate",
+    "db:seed": "pnpm --filter @craftique/api db:seed",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "dev:storefront": "pnpm --filter @craftique/storefront dev",
+    "dev:admin": "pnpm --filter @craftique/admin dev"
+  }
+}

@@ -1,0 +1,481 @@
+/* ============================================================================
+   Craftique Brand Identity v1.0 — Motion, Logo Reveal, Loaders & Dark Theme
+   ============================================================================ */
+
+/* Map Admin Design Studio inline tokens in light mode; allow [data-theme="dark"] override */
+:root {
+  --cq-surface: var(--cq-studio-surface, var(--cq-linen));
+  --cq-text: var(--cq-studio-text, var(--cq-ink));
+  --cq-primary: var(--cq-studio-primary, var(--cq-ink));
+  --cq-secondary: var(--cq-studio-secondary, var(--cq-sage-deep));
+  --cq-accent: var(--cq-studio-accent, var(--cq-rose-deep));
+  --cq-muted: var(--cq-studio-muted, var(--cq-soft-ink));
+  --cq-border: var(--cq-studio-border, var(--cq-stitch));
+  --cq-grain-svg: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'180'%20height%3D'180'%3E%3Cfilter%20id%3D'n'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'.85'%20numOctaves%3D'2'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20values%3D'0%200%200%200%20.46%200%200%200%200%20.34%200%200%200%200%20.36%200%200%200%20.14%200'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'100%25'%20height%3D'100%25'%20filter%3D'url(%23n)'%2F%3E%3C%2Fsvg%3E");
+}
+
+/* Official Mulberry Deep Dark Theme */
+html[data-theme="dark"] {
+  --cq-surface: #3B2629;
+  --cq-linen: #3B2629;
+  --cq-paper: #4A3135;
+  --cq-text: #F6E3DE;
+  --cq-primary: #F6E3DE;
+  --cq-secondary: #B2C0A8;
+  --cq-accent: #E6B1B9;
+  --cq-muted: #CDAAAC;
+  --cq-border: #8B6B71;
+  --cq-stitch: #8B6B71;
+  --cq-thread: #5F4549;
+  --cq-line: rgba(230, 177, 185, .2);
+  --cq-blush-soft: #442C30;
+  --cq-sage-soft: #3D423A;
+  --cq-bronze: #D9B27A;
+  --cq-rose-deep: #E6B1B9;
+  --cq-sage-deep: #B2C0A8;
+  --cq-deep: #FBEFEA;
+  --cq-shadow-card: 0 1px 0 rgba(0, 0, 0, .2), 0 28px 50px -32px rgba(0, 0, 0, .65);
+  --cq-shadow-lift: 0 1px 0 rgba(0, 0, 0, .24), 0 42px 66px -34px rgba(0, 0, 0, .75);
+}
+
+html[data-theme="dark"] .cq-header {
+  background: rgba(59, 38, 41, .86);
+  border-bottom-color: rgba(230, 177, 185, .24);
+}
+
+html[data-theme="dark"] .cq-hero {
+  background:
+    radial-gradient(60% 50% at 50% 44%, #5B3E43 0%, rgba(91, 62, 67, 0) 72%),
+    radial-gradient(40% 40% at 6% 92%, rgba(201, 135, 145, .22), transparent 70%),
+    radial-gradient(34% 34% at 96% 6%, rgba(141, 155, 131, .2), transparent 70%),
+    #3B2629;
+}
+
+html[data-theme="dark"] .cq-sec--blush {
+  background: linear-gradient(180deg, #442C30, #3E272B);
+}
+
+html[data-theme="dark"] .cq-btn--stitch {
+  background: #F6E3DE;
+  color: #3B2629;
+}
+
+html[data-theme="dark"] .cq-btn--stitch::before {
+  border-color: rgba(59, 38, 41, .45);
+}
+
+html[data-theme="dark"] .cq-btn--stitch:hover {
+  background: #FBEFEA;
+  color: #3B2629;
+}
+
+html[data-theme="dark"] .cq-btn:hover {
+  background: #F6E3DE;
+  color: #3B2629;
+}
+
+html[data-theme="dark"] .cq-badge-count {
+  background: #E6B1B9;
+  color: #3B2629;
+}
+
+html[data-theme="dark"] .cq-footer {
+  background: #2C1B1E;
+}
+
+html[data-theme="dark"] .cq-prod-media,
+html[data-theme="dark"] .cq-pdp-stage {
+  background: radial-gradient(60% 60% at 50% 45%, #5A3E43 0%, #442C30 100%);
+}
+
+/* Subtle Global Paper Grain Texture */
+.cq-paper-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: .42;
+  background-image: var(--cq-grain-svg);
+  background-size: 180px;
+}
+
+html[data-theme="dark"] .cq-paper-grain {
+  opacity: .24;
+  mix-blend-mode: screen;
+}
+
+/* Top Running-Stitch Scroll Progress Bar */
+.cq-scroll-progress {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 4px;
+  z-index: 120;
+  pointer-events: none;
+}
+
+.cq-scroll-progress i {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, var(--cq-rose) 0 9px, transparent 9px 15px);
+  clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0);
+}
+
+.cq-scroll-progress b {
+  position: absolute;
+  top: -3px;
+  left: var(--p, 0%);
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--cq-gold);
+  box-shadow: 0 0 0 3px rgba(199, 161, 110, .28);
+  opacity: var(--on, 0);
+  transition: opacity .25s;
+}
+
+/* ============================================================================
+   Official Craftique Logo Reveal (.cqr) — 5.4s, 7-Beat Animated Signature
+   ============================================================================ */
+.cqr {
+  --s: 1;
+  --c-dots: #E8D7D1; --c-ring: #D9B8B5; --c-ring-op: .75;
+  --c-pfill: #F2D9D9; --c-pline: #C98791;
+  --c-center: #C7A16E; --c-cline: #A98055;
+  --c-thread: #76565B; --c-lfill: #DCE4D7; --c-lline: #8D9B83;
+  --c-spark: #C7A16E; --c-word: #76565B; --c-tag: #9A7778;
+  --c-rule: #D9B8B5; --c-rdot: #C7A16E;
+  --c-glow: #F6D5D5; --c-glow-a: .95; --c-needle: #C7A16E;
+  --cqr-serif: var(--cq-serif, Georgia, 'Times New Roman', serif);
+  --cqr-sans: var(--cq-sans, 'Trebuchet MS', Arial, sans-serif);
+  position: relative;
+}
+
+.cqr[data-theme="dark"],
+html[data-theme="dark"] .cqr {
+  --c-dots: #8B6B71; --c-ring: #A98287; --c-ring-op: .8;
+  --c-pfill: #6A4C51; --c-pline: #E6B1B9;
+  --c-center: #D9B27A; --c-cline: #B48A58;
+  --c-thread: #F6E3DE; --c-lfill: #6C7C65; --c-lline: #B2C0A8;
+  --c-spark: #D9B27A; --c-word: #FBEFEA; --c-tag: #CDAAAC;
+  --c-rule: #8B6B71; --c-rdot: #D9B27A;
+  --c-glow: #C98791; --c-glow-a: .30; --c-needle: #E8C58E;
+}
+
+.cqr-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cqr .cqr-dots { fill: none; stroke: var(--c-dots); }
+.cqr .cqr-thin { fill: none; stroke: var(--c-ring); stroke-width: 1.3; stroke-linecap: round; opacity: var(--c-ring-op); }
+.cqr .cqr-petal { fill: var(--c-pfill); stroke: var(--c-pline); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.cqr .cqr-center { fill: var(--c-center); stroke: var(--c-cline); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; }
+.cqr .cqr-ripple, .cqr .cqr-lock { fill: none; stroke-width: 1.4; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.cqr .cqr-ripple { stroke: var(--c-center); }
+.cqr .cqr-lock { stroke: var(--c-ring); }
+.cqr .cqr-thread, .cqr .cqr-tail { fill: none; stroke: var(--c-thread); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.cqr .cqr-leaf { fill: var(--c-lfill); stroke: var(--c-lline); stroke-width: 2.4; stroke-linejoin: round; }
+.cqr .cqr-vein { fill: none; stroke: var(--c-lline); stroke-width: 1.5; stroke-linecap: round; }
+.cqr .cqr-spark, .cqr .cqr-spark-i { transform-box: fill-box; transform-origin: center; }
+.cqr .cqr-spark path { fill: none; stroke: var(--c-spark); stroke-linecap: round; }
+.cqr .cqr-l { fill: var(--c-word); font-family: var(--cqr-serif); font-weight: 400; font-size: 76px; letter-spacing: 1.4px; }
+.cqr .cqr-tw { fill: var(--c-tag); font-family: var(--cqr-sans); font-weight: 500; font-size: 17px; letter-spacing: 4.2px; }
+.cqr .cqr-rule { fill: none; stroke: var(--c-rule); stroke-width: 1.5; }
+.cqr .cqr-dot { fill: var(--c-rdot); transform-box: fill-box; transform-origin: center; }
+.cqr .cqr-glow { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.cqr .cqr-dots-hot { stroke: var(--c-pline); opacity: 0; }
+.cqr .cqr-needlefade { opacity: 0; }
+.cqr .cqr-needleglow { fill: var(--c-needle); opacity: .28; }
+.cqr .cqr-needlebead { fill: var(--c-needle); }
+
+.cqr.play .cqr-mring { animation: cqr-draw-exact calc(var(--s) * 1300ms) cubic-bezier(.65, 0, .35, 1) calc(var(--s) * 300ms) backwards; }
+.cqr.play .cqr-needlefade { animation: cqr-needle-fade calc(var(--s) * 1300ms) linear calc(var(--s) * 300ms) both; }
+.cqr.play .cqr-needle { transform-origin: 112px 112px; animation: cqr-rot calc(var(--s) * 1300ms) cubic-bezier(.65, 0, .35, 1) calc(var(--s) * 300ms) both; }
+.cqr.play .cqr-thin { animation: cqr-draw calc(var(--s) * 1250ms) cubic-bezier(.5, 0, .25, 1) calc(var(--s) * 500ms) backwards; }
+.cqr.play .cqr-glow { animation: cqr-glow calc(var(--s) * 3000ms) ease-out calc(var(--s) * 1200ms) both; }
+.cqr.play .cqr-dots-hot { animation: cqr-cool calc(var(--s) * 1700ms) ease-in-out calc(var(--s) * 300ms) both; }
+.cqr.play .cqr-center { animation: cqr-pop calc(var(--s) * 750ms) cubic-bezier(.3, 1.45, .5, 1) calc(var(--s) * 1100ms) backwards; }
+.cqr.play .cqr-ripple { animation: cqr-ripple calc(var(--s) * 1200ms) cubic-bezier(.2, .6, .3, 1) calc(var(--s) * 1180ms) backwards; }
+.cqr.play .cqr-petal {
+  transform-origin: 112px 112px;
+  animation:
+    cqr-draw calc(var(--s) * 950ms) cubic-bezier(.45, 0, .2, 1) calc(var(--s) * var(--d) * 1ms) backwards,
+    cqr-bloom calc(var(--s) * 1150ms) cubic-bezier(.2, .9, .25, 1.08) calc(var(--s) * var(--d) * 1ms) backwards,
+    cqr-fillin calc(var(--s) * 700ms) ease-out calc(var(--s) * (var(--d) + 520) * 1ms) backwards;
+}
+.cqr.play .cqr-thread { animation: cqr-draw calc(var(--s) * 1250ms) cubic-bezier(.45, 0, .25, 1) calc(var(--s) * 2350ms) backwards; }
+.cqr.play .cqr-tail { animation: cqr-draw calc(var(--s) * 800ms) cubic-bezier(.3, 0, .2, 1) calc(var(--s) * 2780ms) backwards; }
+.cqr.play .cqr-leaf { transform-origin: 80px 157px; animation: cqr-leaf calc(var(--s) * 950ms) cubic-bezier(.2, .9, .25, 1.1) calc(var(--s) * 2900ms) backwards; }
+.cqr.play .cqr-vein { animation: cqr-draw calc(var(--s) * 520ms) ease-out calc(var(--s) * 3600ms) backwards; }
+.cqr.play .cqr-spark { animation: cqr-spark calc(var(--s) * 850ms) cubic-bezier(.3, 1.3, .5, 1) calc(var(--s) * var(--d) * 1ms) backwards; }
+.cqr.play .cqr-spark-i { animation: cqr-twinkle calc(var(--s) * 3600ms) ease-in-out calc(var(--s) * (var(--d) + 1100) * 1ms) infinite; }
+.cqr.play .cqr-l { animation: cqr-rise calc(var(--s) * 1000ms) cubic-bezier(.2, .85, .25, 1) calc(var(--s) * (2650 + var(--i) * 75) * 1ms) backwards; }
+.cqr.play .cqr-rule { animation: cqr-draw calc(var(--s) * 1050ms) cubic-bezier(.55, 0, .15, 1) calc(var(--s) * 3450ms) backwards; }
+.cqr.play .cqr-dot1 { animation: cqr-pop calc(var(--s) * 650ms) cubic-bezier(.3, 1.45, .5, 1) calc(var(--s) * 3350ms) backwards; }
+.cqr.play .cqr-dot2 { animation: cqr-pop calc(var(--s) * 650ms) cubic-bezier(.3, 1.45, .5, 1) calc(var(--s) * 4350ms) backwards; }
+.cqr.play .cqr-tw { animation: cqr-fade-up calc(var(--s) * 1050ms) cubic-bezier(.2, .8, .25, 1) calc(var(--s) * (3950 + var(--i) * 190) * 1ms) backwards; }
+.cqr.play .cqr-petals { transform-origin: 112px 112px; animation: cqr-pulse calc(var(--s) * 1000ms) ease-in-out calc(var(--s) * 4250ms) backwards; }
+.cqr.play .cqr-lock { animation: cqr-lock calc(var(--s) * 1500ms) cubic-bezier(.2, .7, .2, 1) calc(var(--s) * 4250ms) backwards; }
+.cqr.play .cqr-spin { transform-origin: 112px 112px; animation: cqr-rot calc(var(--s) * 160s) linear infinite; }
+.cqr.play .cqr-breathe { transform-origin: 112px 112px; animation: cqr-breathe calc(var(--s) * 6200ms) ease-in-out calc(var(--s) * 5400ms) infinite; }
+.cqr.play .cqr-leafwrap { transform-origin: 80px 157px; animation: cqr-sway calc(var(--s) * 5600ms) ease-in-out calc(var(--s) * 4600ms) infinite alternate; }
+.cqr.fade .cqr-svg { animation: cqr-fadein 900ms ease both; }
+
+@keyframes cqr-draw        { from { stroke-dasharray: 1 2; stroke-dashoffset: 1.08; } to { stroke-dasharray: 1 2; stroke-dashoffset: 0; } }
+@keyframes cqr-draw-exact  { from { stroke-dasharray: 1 2; stroke-dashoffset: 1; }    to { stroke-dasharray: 1 2; stroke-dashoffset: 0; } }
+@keyframes cqr-rot         { to { transform: rotate(360deg); } }
+@keyframes cqr-needle-fade { 0% { opacity: 0; } 7% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cqr-glow        { 0% { opacity: 0; transform: scale(.35); } 55% { opacity: 1; transform: scale(1); } 100% { opacity: .5; transform: scale(1.04); } }
+@keyframes cqr-cool        { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cqr-pop         { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes cqr-ripple      { 0% { opacity: 0; transform: scale(1); stroke-width: 1.4; } 6% { opacity: .8; } 25% { transform: scale(3.3); stroke-width: .42; } 50% { transform: scale(4.5); stroke-width: .31; } 75% { transform: scale(5.1); stroke-width: .27; } 100% { opacity: 0; transform: scale(5.4); stroke-width: .26; } }
+@keyframes cqr-bloom       { from { transform: scale(.3) rotate(-24deg); } to { transform: scale(1) rotate(0); } }
+@keyframes cqr-fillin      { from { fill-opacity: 0; } to { fill-opacity: 1; } }
+@keyframes cqr-leaf        { from { opacity: 0; transform: scale(.12) rotate(26deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes cqr-spark       { from { opacity: 0; transform: scale(0) rotate(-120deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes cqr-twinkle     { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.76); } }
+@keyframes cqr-rise        { 0% { opacity: 0; transform: translateY(36px) scale(.94); fill: var(--c-pline); } 55% { fill: var(--c-pline); } 100% { opacity: 1; transform: none; fill: var(--c-word); } }
+@keyframes cqr-fade-up     { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes cqr-pulse       { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.045); } }
+@keyframes cqr-lock        { 0% { opacity: 0; transform: scale(1); } 14% { opacity: .7; } 100% { opacity: 0; transform: scale(1.24); } }
+@keyframes cqr-breathe     { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.018); } }
+@keyframes cqr-sway        { from { transform: rotate(-2.4deg); } to { transform: rotate(2.8deg); } }
+@keyframes cqr-fadein      { from { opacity: 0; } to { opacity: 1; } }
+
+/* Ambient Hero Petals + Twinkles */
+.cq-hero-fx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.8s ease;
+}
+
+.cq-hero-fx.on { opacity: 1; }
+
+.cq-fx-fall {
+  position: absolute;
+  top: -40px;
+  left: var(--x);
+  width: var(--sz);
+  animation: cq-fx-fall var(--dur) linear var(--dl) infinite;
+}
+
+.cq-fx-fall > span {
+  display: block;
+  animation: cq-fx-sway var(--sw) ease-in-out var(--dl) infinite alternate;
+  opacity: var(--o);
+}
+
+.cq-fx-fall path {
+  fill: var(--cq-blush);
+  stroke: var(--cq-rose);
+  stroke-width: 3.4;
+  stroke-linejoin: round;
+}
+
+html[data-theme="dark"] .cq-fx-fall path {
+  fill: #6A4C51;
+  stroke: #E6B1B9;
+}
+
+.cq-fx-twinkle {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--sz);
+  height: var(--sz);
+  animation: cq-fx-tw 3.6s ease-in-out var(--dl) infinite;
+}
+
+.cq-fx-twinkle path {
+  stroke: var(--cq-gold);
+}
+
+@keyframes cq-fx-fall { from { transform: translate3d(0, -6vh, 0) rotate(var(--r0)); } to { transform: translate3d(0, 112vh, 0) rotate(var(--r1)); } }
+@keyframes cq-fx-sway { from { transform: translateX(-22px); } to { transform: translateX(22px); } }
+@keyframes cq-fx-tw { 0%, 100% { opacity: .15; transform: scale(.7) rotate(0); } 50% { opacity: .88; transform: scale(1.1) rotate(90deg); } }
+
+/* ============================================================================
+   Complete Pure-CSS Loaders: Bloom (.is-done), Thread, Stitch, Mini & Splash
+   ============================================================================ */
+html[data-theme="dark"] .cq-ld {
+  --ld-ink: #F6E3DE;
+  --ld-rose: #E6B1B9;
+  --ld-blush: #6A4C51;
+  --ld-gold: #D9B27A;
+  --ld-gold-deep: #B48A58;
+  --ld-stitch: #8B6B71;
+  --ld-thread: #5F4549;
+}
+
+.cq-ld-bloom.is-done .petal {
+  animation: cq-ld-open .9s cubic-bezier(.2, .9, .25, 1.1) both;
+  animation-delay: 0s;
+}
+.cq-ld-bloom.is-done .ring { animation-play-state: paused; }
+@keyframes cq-ld-open { to { opacity: 1; transform: scale(1.06); } }
+
+/* Thread Loader */
+.cq-ld-thread { width: var(--ld-size); height: var(--ld-size); display: inline-block; }
+.cq-ld-thread svg { width: 100%; height: 100%; }
+.cq-ld-thread path { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.cq-ld-thread .ghost { stroke: var(--ld-thread); }
+.cq-ld-thread .line {
+  stroke: var(--ld-ink);
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.08;
+  animation: cq-ld-draw calc(2.8s * var(--ld-t)) infinite;
+}
+.cq-ld-thread .tail { animation-name: cq-ld-draw-tail; }
+.cq-ld-thread .needle {
+  offset-path: path("M112 121 C106 143 88 151 91 169 C94 185 123 187 138 176 C151 166 148 151 136 147 C126 143 116 151 121 160");
+  offset-rotate: 0deg;
+  animation: cq-ld-ride calc(2.8s * var(--ld-t)) infinite, cq-ld-fade calc(2.8s * var(--ld-t)) linear infinite;
+}
+.cq-ld-thread .glow { fill: var(--ld-gold); opacity: .28; }
+.cq-ld-thread .bead { fill: var(--ld-gold); }
+@supports not (offset-path: path("M0 0")) { .cq-ld-thread .needle { display: none; } }
+
+@keyframes cq-ld-draw {
+  0%   { stroke-dashoffset: 1.08; animation-timing-function: cubic-bezier(.45, 0, .25, 1); }
+  50%  { stroke-dashoffset: 0; }
+  64%  { stroke-dashoffset: 0; animation-timing-function: cubic-bezier(.55, 0, .35, 1); }
+  100% { stroke-dashoffset: -1.08; }
+}
+@keyframes cq-ld-draw-tail {
+  0%   { stroke-dashoffset: 1.08; }
+  14%  { stroke-dashoffset: 1.08; animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+  34%  { stroke-dashoffset: 0; }
+  75%  { stroke-dashoffset: 0; animation-timing-function: cubic-bezier(.4, 0, .3, 1); }
+  92%  { stroke-dashoffset: -1.08; }
+  100% { stroke-dashoffset: -1.08; }
+}
+@keyframes cq-ld-ride {
+  0%   { offset-distance: 0%; animation-timing-function: cubic-bezier(.45, 0, .25, 1); }
+  50%  { offset-distance: 100%; animation-timing-function: step-end; }
+  56%  { offset-distance: 0%; }
+  64%  { offset-distance: 0%; animation-timing-function: cubic-bezier(.55, 0, .35, 1); }
+  100% { offset-distance: 100%; }
+}
+@keyframes cq-ld-fade {
+  0% { opacity: 0; } 3% { opacity: 1; } 50% { opacity: 1; } 54% { opacity: 0; }
+  62% { opacity: 0; } 65% { opacity: 1; } 96% { opacity: 1; } 100% { opacity: 0; }
+}
+
+/* Stitch Progress Bar Loader */
+.cq-ld-stitch {
+  --cq-stitch-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='14'%3E%3Crect x='1' y='5.5' width='12' height='3' rx='1.5'/%3E%3C/svg%3E");
+  position: relative;
+  display: block;
+  width: min(260px, 100%);
+  height: 14px;
+}
+.cq-ld-stitch .track,
+.cq-ld-stitch .fill {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--cq-stitch-mask) left center / 20px 14px repeat-x;
+          mask: var(--cq-stitch-mask) left center / 20px 14px repeat-x;
+}
+.cq-ld-stitch .track { background: var(--ld-thread); }
+.cq-ld-stitch .fill { background: var(--ld-rose); }
+.cq-ld-stitch .bead {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--ld-gold);
+  box-shadow: 0 0 0 4px rgba(199, 161, 110, .22);
+}
+.cq-ld-stitch:not(.is-det) .fill { animation: cq-ld-sew calc(2.4s * var(--ld-t)) cubic-bezier(.65, 0, .35, 1) infinite; }
+.cq-ld-stitch:not(.is-det) .b1 { animation: cq-ld-b1 calc(2.4s * var(--ld-t)) cubic-bezier(.65, 0, .35, 1) infinite; }
+.cq-ld-stitch:not(.is-det) .b2 { animation: cq-ld-b2 calc(2.4s * var(--ld-t)) cubic-bezier(.65, 0, .35, 1) infinite; }
+.cq-ld-stitch.is-det .fill { width: calc(var(--p, 0) * 1%); transition: width .35s ease; }
+.cq-ld-stitch.is-det .b1 { left: calc(var(--p, 0) * 1%); transition: left .35s ease; }
+.cq-ld-stitch.is-det .b2 { display: none; }
+
+@keyframes cq-ld-sew { 0% { clip-path: inset(0 100% 0 0); } 50% { clip-path: inset(0); } 100% { clip-path: inset(0 0 0 100%); } }
+@keyframes cq-ld-b1 { 0% { left: 0; opacity: 1; } 49.9% { left: 100%; opacity: 1; } 50%, 100% { left: 100%; opacity: 0; } }
+@keyframes cq-ld-b2 { 0%, 49.9% { left: 0; opacity: 0; } 50% { left: 0; opacity: 1; } 100% { left: 100%; opacity: 1; } }
+
+/* Full-Page Splash Overlay */
+.cq-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: center;
+  background: var(--cq-surface);
+  transition: opacity .65s ease, visibility .65s ease;
+  text-align: center;
+  padding: 24px;
+}
+.cq-splash.is-gone {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.cq-splash-in {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+.cq-splash-msg {
+  margin: 4px 0 0;
+  min-height: 1.4em;
+  font: italic 400 21px/1.3 var(--cq-serif);
+  color: var(--cq-text);
+}
+.cq-splash-pct {
+  margin: -6px 0 0;
+  font: 500 12px/1 var(--cq-sans);
+  letter-spacing: .28em;
+  color: var(--cq-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cq-hero-fx { display: none; }
+}
+/* ============================================================================
+   Backend Wake-Up Screen (Free-Tier Safe Cold-Start Overlay)
+   ============================================================================ */
+.cq-wakeup {
+  position: fixed;
+  inset: 0;
+  z-index: 420;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(60% 48% at 50% 44%, #FFFFFF 0%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(38% 38% at 8% 88%, rgba(242, 217, 217, .7), transparent 70%),
+    radial-gradient(34% 34% at 94% 10%, rgba(220, 228, 215, .75), transparent 70%),
+    var(--cq-surface);
+  transition: opacity .65s ease, visibility .65s ease;
+}
+
+html[data-theme="dark"] .cq-wakeup {
+  background:
+    radial-gradient(60% 50% at 50% 44%, #5B3E43 0%, rgba(91, 62, 67, 0) 72%),
+    radial-gradient(40% 40% at 6% 92%, rgba(201, 135, 145, .24), transparent 70%),
+    #3B2629;
+}
+
+.cq-wakeup.is-gone {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.cq-wakeup-card {
+  width: min(480px, 100%);
+  padding: clamp(28px, 4vw, 44px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 16px;
+}
