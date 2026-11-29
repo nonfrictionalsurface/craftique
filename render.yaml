@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: craftique-api
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @craftique/shared build && pnpm --filter @craftique/api prisma generate && pnpm --filter @craftique/api build
+    startCommand: pnpm --filter @craftique/api start
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: craftique-kv
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: STOREFRONT_ORIGIN
+        sync: false
+      - key: ADMIN_ORIGIN
+        sync: false
+      - key: CRAFTIQUE_PROXY_SECRET
+        sync: false
+      - key: SSR_INTERNAL_KEY
+        sync: false
+      - key: REVALIDATE_SECRET
+        sync: false
+      - key: JWT_PRIVATE_KEY
+        sync: false
+      - key: JWT_PUBLIC_KEY
+        sync: false
+      - key: TOTP_ENCRYPTION_KEY
+        sync: false
+
+  - type: keyvalue
+    name: craftique-kv
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []

@@ -16,6 +16,9 @@ import { ClientExperienceShell } from "@/components/ClientExperienceShell";
 import { ScrollStitchProgress } from "@/components/ScrollStitchProgress";
 import { ScrollRevealObserver } from "@/components/ScrollRevealObserver";
 
+import "@/styles/demo-notice.css";
+import { DemoRouteNotice } from "@/components/DemoRouteNotice";
+
 export const metadata: Metadata = {
   title: "Craftique — Handmade with heart",
   description:
@@ -68,7 +71,8 @@ export default async function RootLayout({
           <CartProvider>
             <ClientExperienceShell />
             <SiteHeader />
-            <main className="cq-main">{children}</main>
+            <main className="cq-main"><DemoRouteNotice />
+        {children}</main>
             <SiteFooter />
           </CartProvider>
           <ScrollRevealObserver />

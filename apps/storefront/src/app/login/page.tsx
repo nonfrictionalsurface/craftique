@@ -1,4 +1,5 @@
 "use client";
+import { DemoNotice } from "@/components/DemoNotice";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -99,6 +100,7 @@ export default function LoginPage() {
                 />
               </div>
 
+      <DemoNotice variant="signup" />
               <button type="submit" className="cq-btn cq-btn--stitch" disabled={submitting}>
                 {submitting ? <MiniSpinner dark /> : <Mail size={15} />}
                 <span>Send Magic Sign-In Link</span>

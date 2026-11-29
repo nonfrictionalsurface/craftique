@@ -1,4 +1,5 @@
 "use client";
+import { DemoNotice } from "@/components/DemoNotice";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -163,6 +164,7 @@ export function CustomCommissionForm({
       </div>
 
       <div>
+      <DemoNotice variant="payment" />
         <button type="submit" className="cq-btn cq-btn--stitch" disabled={submitting}>
           {submitting ? <MiniSpinner dark /> : <Send size={15} />}
           <span>Send Commission Request</span>

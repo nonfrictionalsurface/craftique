@@ -1,4 +1,5 @@
 "use client";
+import { DemoNotice } from "@/components/DemoNotice";
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -530,6 +531,7 @@ export function CheckoutClient({
               </div>
             </div>
 
+      <DemoNotice variant="payment" />
             <button
               type="submit"
               className="cq-btn cq-btn--stitch"
