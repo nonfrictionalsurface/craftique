@@ -15,6 +15,7 @@ const cspDirectives = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  staticPageGenerationTimeout: 180,
   poweredByHeader: false,
   serverExternalPackages: ["isomorphic-dompurify", "jsdom"],
   images: {

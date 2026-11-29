@@ -26,6 +26,7 @@ export async function ssrFetch<T>(
       headers: {
         "x-ssr-internal-key": SSR_INTERNAL_KEY,
       },
+      signal: AbortSignal.timeout(8000),
       next: { revalidate: 60, tags },
     });
     if (!res.ok) return null;
