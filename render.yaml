@@ -11,6 +11,12 @@ services:
         value: production
       - key: PORT
         value: "10000"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: CDN_BASE_URL
+        value: https://cdn.craftique.com
+      - key: JWT_KEY_ID
+        value: crq-dev-k1
       - key: REDIS_URL
         fromService:
           type: keyvalue
@@ -18,7 +24,7 @@ services:
           property: connectionString
       - key: DATABASE_URL
         sync: false
-      - key: DIRECT_URL
+      - key: MIGRATION_DATABASE_URL
         sync: false
       - key: STOREFRONT_ORIGIN
         sync: false
@@ -28,13 +34,17 @@ services:
         sync: false
       - key: SSR_INTERNAL_KEY
         sync: false
+      - key: SYSTEM_CRON_KEY
+        sync: false
       - key: REVALIDATE_SECRET
         sync: false
-      - key: JWT_PRIVATE_KEY
-        sync: false
-      - key: JWT_PUBLIC_KEY
+      - key: COOKIE_SIGNING_SECRET
         sync: false
       - key: TOTP_ENCRYPTION_KEY
+        sync: false
+      - key: JWT_PRIVATE_KEY_B64
+        sync: false
+      - key: JWT_PUBLIC_KEY_CURRENT_B64
         sync: false
 
   - type: keyvalue
