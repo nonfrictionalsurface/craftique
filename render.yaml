@@ -18,10 +18,7 @@ services:
       - key: JWT_KEY_ID
         value: crq-dev-k1
       - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: craftique-kv
-          property: connectionString
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: MIGRATION_DATABASE_URL
@@ -46,9 +43,3 @@ services:
         sync: false
       - key: JWT_PUBLIC_KEY_CURRENT_B64
         sync: false
-
-  - type: keyvalue
-    name: craftique-kv
-    plan: free
-    maxmemoryPolicy: noeviction
-    ipAllowList: []
