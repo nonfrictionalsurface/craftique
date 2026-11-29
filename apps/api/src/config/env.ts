@@ -16,6 +16,16 @@ const Base64PemSchema = z
     "Must be a valid base64-encoded PEM key"
   );
 
+const OriginUrlSchema = z
+  .string()
+  .trim()
+  .transform((val) => {
+    const unquoted = val.replace(/^["']+|["']+$/g, "").trim().replace(/\/+$/, "");
+    if (!unquoted) return unquoted;
+    return /^https?:\/\//i.test(unquoted) ? unquoted : `https://${unquoted}`;
+  })
+  .pipe(z.string().url());
+
 export const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
@@ -47,8 +57,8 @@ export const EnvSchema = z.object({
       return Buffer.from(val, "base64").toString("utf8");
     }),
 
-  STOREFRONT_ORIGIN: z.string().url(),
-  ADMIN_ORIGIN: z.string().url(),
+  STOREFRONT_ORIGIN: OriginUrlSchema,
+  ADMIN_ORIGIN: OriginUrlSchema,
   CDN_BASE_URL: z.string().url(),
   DEFAULT_TAX_RATE: z.string().regex(/^\d{1,2}(?:\.\d{1,2})?$/).default("18.00"),
   ACTIVE_PAYMENT_GATEWAY: z.enum(["STRIPE", "RAZORPAY"]).default("STRIPE"),

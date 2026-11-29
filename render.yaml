@@ -25,9 +25,9 @@ services:
       - key: MIGRATION_DATABASE_URL
         sync: false
       - key: STOREFRONT_ORIGIN
-        sync: false
+        value: https://craftiqueweb.vercel.app
       - key: ADMIN_ORIGIN
-        sync: false
+        value: https://craftique-owner.vercel.app
       - key: CRAFTIQUE_PROXY_SECRET
         sync: false
       - key: SSR_INTERNAL_KEY
