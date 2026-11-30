@@ -1,10 +1,17 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
-const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000";
-const PROXY_SECRET = process.env.CRAFTIQUE_PROXY_SECRET ?? "";
+function normalizeBaseUrl(raw: string | undefined): string {
+  const cleaned = (raw ?? "").trim().replace(/^["']+|["']+$/g, "").trim().replace(/\/+$/, "");
+  if (!cleaned) return "http://127.0.0.1:4000";
+  return /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+}
 
-const FORBIDDEN_PREFIXES = ["admin", "system", "webhooks"];
+function cleanSecret(raw: string | undefined): string {
+  return (raw ?? "").trim().replace(/^["']+|["']+$/g, "").trim();
+}
+
+const FORBIDDEN_PREFIXES = ["admin","system","webhooks"];
 const STRIPPED_HEADERS = new Set([
   "host",
   "connection",
@@ -21,15 +28,14 @@ async function handleProxy(
   req: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ): Promise<NextResponse> {
-  const { path } = await context.params;
+  const { path: segments } = await context.params;
   const rawPathname = req.nextUrl.pathname;
 
-  // Path traversal defense
   if (
     rawPathname.includes("..") ||
     rawPathname.includes("\\") ||
     /%2e/i.test(req.url) ||
-    path.some((seg) => seg === ".." || seg.includes("\\") || seg.includes("/"))
+    segments.some((seg) => seg === ".." || seg.includes("\\") || seg.includes("/"))
   ) {
     return NextResponse.json(
       { error: "VALIDATION_ERROR", message: "Malformed proxy path." },
@@ -37,8 +43,7 @@ async function handleProxy(
     );
   }
 
-  // Surface fence: Storefront can NEVER reach /admin/*, /system/*, or /webhooks/*
-  const firstSegment = (path[0] ?? "").toLowerCase();
+  const firstSegment = (segments[0] ?? "").toLowerCase();
   if (FORBIDDEN_PREFIXES.includes(firstSegment)) {
     return NextResponse.json(
       { error: "FORBIDDEN", message: "Route is not accessible from the storefront surface." },
@@ -46,8 +51,19 @@ async function handleProxy(
     );
   }
 
-  const targetUrl = new URL(`/v1/${path.join("/")}`, API_INTERNAL_URL);
-  targetUrl.search = req.nextUrl.search;
+  const apiBase = normalizeBaseUrl(process.env.API_INTERNAL_URL);
+  const proxySecret = cleanSecret(process.env.CRAFTIQUE_PROXY_SECRET);
+
+  let targetUrl: URL;
+  try {
+    targetUrl = new URL(`/v1/${segments.join("/")}`, apiBase);
+    targetUrl.search = req.nextUrl.search;
+  } catch {
+    return NextResponse.json(
+      { error: "PROXY_CONFIG_ERROR", message: "Invalid API_INTERNAL_URL configuration." },
+      { status: 500 }
+    );
+  }
 
   const forwardHeaders = new Headers();
   req.headers.forEach((value, key) => {
@@ -61,7 +77,7 @@ async function handleProxy(
     req.headers.get("x-real-ip") ||
     "127.0.0.1";
 
-  forwardHeaders.set("x-craftique-proxy-secret", PROXY_SECRET);
+  forwardHeaders.set("x-craftique-proxy-secret", proxySecret);
   forwardHeaders.set("x-craftique-surface", "storefront");
   forwardHeaders.set("x-craftique-client-ip", clientIp);
   forwardHeaders.set("x-request-id", crypto.randomUUID());
@@ -69,13 +85,27 @@ async function handleProxy(
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   const bodyBuffer = hasBody ? await req.arrayBuffer() : undefined;
 
-  const upstream = await fetch(targetUrl, {
-    method: req.method,
-    headers: forwardHeaders,
-    body: bodyBuffer && bodyBuffer.byteLength > 0 ? bodyBuffer : undefined,
-    redirect: "manual",
-    cache: "no-store",
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetch(targetUrl, {
+      method: req.method,
+      headers: forwardHeaders,
+      body: bodyBuffer && bodyBuffer.byteLength > 0 ? bodyBuffer : undefined,
+      redirect: "manual",
+      cache: "no-store",
+    });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "Upstream fetch failed";
+    return NextResponse.json(
+      {
+        error: "UPSTREAM_UNREACHABLE",
+        message: "Studio backend is unreachable from proxy.",
+        targetHost: targetUrl.host,
+        reason,
+      },
+      { status: 502 }
+    );
+  }
 
   const resHeaders = new Headers();
   upstream.headers.forEach((value, key) => {

@@ -1,7 +1,8 @@
 import type { RevalidateTag } from "@craftique/shared";
 
-const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000";
-const SSR_INTERNAL_KEY = process.env.SSR_INTERNAL_KEY ?? "";
+const rawApiUrl = (process.env.API_INTERNAL_URL ?? "").trim().replace(/^["']+|["']+$/g, "").trim().replace(/\/+$/, "");
+const API_INTERNAL_URL = !rawApiUrl ? "http://127.0.0.1:4000" : /^https?:\/\//i.test(rawApiUrl) ? rawApiUrl : `https://${rawApiUrl}`;
+const SSR_INTERNAL_KEY = (process.env.SSR_INTERNAL_KEY ?? "").trim().replace(/^["']+|["']+$/g, "").trim();
 
 export interface ApiEnvelope<T> {
   data: T;

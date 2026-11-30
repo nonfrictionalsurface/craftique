@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
-const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:4000";
-const PROXY_SECRET = process.env.CRAFTIQUE_PROXY_SECRET ?? "";
+const rawApiUrl = (process.env.API_INTERNAL_URL ?? "").trim().replace(/^["']+|["']+$/g, "").trim().replace(/\/+$/, "");
+const API_INTERNAL_URL = !rawApiUrl ? "http://127.0.0.1:4000" : /^https?:\/\//i.test(rawApiUrl) ? rawApiUrl : `https://${rawApiUrl}`;
+const PROXY_SECRET = (process.env.CRAFTIQUE_PROXY_SECRET ?? "").trim().replace(/^["']+|["']+$/g, "").trim();
 
 const WARM_CACHE_MS = 15_000;
 const SLEEP_CACHE_MS = 3_000;
