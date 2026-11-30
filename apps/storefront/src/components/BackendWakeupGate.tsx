@@ -7,8 +7,9 @@ import { BloomLoader, StitchLoader } from "./BrandLoaders";
 
 const WARM_TTL_MS = 3 * 60_000;
 const REVEAL_DELAY_MS = 450;
-const MANUAL_COOLDOWN_MS = 4_000;
-const BACKOFF_SCHEDULE_MS = [4_000, 8_000, 14_000, 22_000, 30_000];
+const RETRY_INTERVAL_MS = 30_000;
+const MANUAL_COOLDOWN_MS = 30_000;
+const BACKOFF_SCHEDULE_MS = [30_000, 30_000, 30_000, 30_000]; // 4 checks (2 min window for ~1:30 min wake-up)
 
 const WAKE_MESSAGES = [
   "Waking up the studio workbench\u2026",
@@ -32,15 +33,17 @@ export function BackendWakeupGate({
   const [state, setState] = useState<GateState>("idle");
   const [attempt, setAttempt] = useState(0);
   const [countdownSec, setCountdownSec] = useState(0);
+  const [manualCooldownSec, setManualCooldownSec] = useState(0);
   const [tabHidden, setTabHidden] = useState(false);
-  const [manualCooldown, setManualCooldown] = useState(false);
 
   const runningRef = useRef(false);
   const isMountedRef = useRef(true);
   const visibleRef = useRef(false);
   const bootedRef = useRef(false);
+  const lastProbeAtRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attemptRef = useRef(0);
 
@@ -54,7 +57,7 @@ export function BackendWakeupGate({
     setBooted(true);
   }, []);
 
-  const clearTimers = useCallback(() => {
+  const clearScheduleTimers = useCallback(() => {
     if (retryTimerRef.current) {
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
@@ -67,6 +70,35 @@ export function BackendWakeupGate({
       clearTimeout(revealTimerRef.current);
       revealTimerRef.current = null;
     }
+  }, []);
+
+  const clearAllTimers = useCallback(() => {
+    clearScheduleTimers();
+    if (cooldownTimerRef.current) {
+      clearInterval(cooldownTimerRef.current);
+      cooldownTimerRef.current = null;
+    }
+  }, [clearScheduleTimers]);
+
+  const startManualCooldown = useCallback((durationMs = MANUAL_COOLDOWN_MS) => {
+    if (cooldownTimerRef.current) {
+      clearInterval(cooldownTimerRef.current);
+      cooldownTimerRef.current = null;
+    }
+    let remaining = Math.ceil(durationMs / 1000);
+    setManualCooldownSec(remaining);
+    if (remaining <= 0) return;
+
+    cooldownTimerRef.current = setInterval(() => {
+      remaining = Math.max(0, remaining - 1);
+      if (isMountedRef.current) {
+        setManualCooldownSec(remaining);
+      }
+      if (remaining <= 0 && cooldownTimerRef.current) {
+        clearInterval(cooldownTimerRef.current);
+        cooldownTimerRef.current = null;
+      }
+    }, 1000);
   }, []);
 
   const markWarm = useCallback(() => {
@@ -86,6 +118,30 @@ export function BackendWakeupGate({
     }
   }, []);
 
+  const scheduleNextProbe = useCallback(
+    (waitMs: number, probeFn: (isManual?: boolean) => Promise<void>) => {
+      clearScheduleTimers();
+      let remaining = Math.ceil(waitMs / 1000);
+      setCountdownSec(remaining);
+
+      countdownTimerRef.current = setInterval(() => {
+        remaining = Math.max(0, remaining - 1);
+        if (isMountedRef.current) {
+          setCountdownSec(remaining);
+        }
+      }, 1000);
+
+      retryTimerRef.current = setTimeout(() => {
+        if (countdownTimerRef.current) {
+          clearInterval(countdownTimerRef.current);
+          countdownTimerRef.current = null;
+        }
+        void probeFn(false);
+      }, waitMs);
+    },
+    [clearScheduleTimers]
+  );
+
   const runProbe = useCallback(
     async (isManual = false) => {
       if (!isMountedRef.current) return;
@@ -94,7 +150,9 @@ export function BackendWakeupGate({
         return;
       }
 
-      clearTimers();
+      clearScheduleTimers();
+      lastProbeAtRef.current = Date.now();
+      startManualCooldown(MANUAL_COOLDOWN_MS);
 
       if (attemptRef.current === 0 && !visibleRef.current) {
         revealTimerRef.current = setTimeout(() => {
@@ -125,6 +183,8 @@ export function BackendWakeupGate({
       if (healthy) {
         runningRef.current = false;
         attemptRef.current = 0;
+        clearAllTimers();
+        setManualCooldownSec(0);
         markWarm();
 
         if (visibleRef.current) {
@@ -139,7 +199,6 @@ export function BackendWakeupGate({
               setOverlayVisible(false);
               setFadingOut(false);
               setState("idle");
-              // Mount storefront & start LogoReveal from frame 0 right as wakeup screen clears
               markBooted();
             }, 420);
           }, 520);
@@ -165,35 +224,40 @@ export function BackendWakeupGate({
       setAttempt(attemptRef.current);
       setState("waking");
 
-      let remaining = Math.ceil(waitMs / 1000);
-      setCountdownSec(remaining);
-
-      countdownTimerRef.current = setInterval(() => {
-        remaining = Math.max(0, remaining - 1);
-        setCountdownSec(remaining);
-      }, 1000);
-
-      retryTimerRef.current = setTimeout(() => {
-        if (countdownTimerRef.current) {
-          clearInterval(countdownTimerRef.current);
-          countdownTimerRef.current = null;
-        }
-        void runProbe(false);
-      }, waitMs);
+      scheduleNextProbe(waitMs, runProbe);
     },
-    [clearTimers, markBooted, markWarm, router, setOverlayVisible]
+    [
+      clearAllTimers,
+      clearScheduleTimers,
+      markBooted,
+      markWarm,
+      router,
+      scheduleNextProbe,
+      setOverlayVisible,
+      startManualCooldown,
+    ]
   );
 
   const startWakeupCycle = useCallback(
     (force = false) => {
       if (runningRef.current && !force) return;
+      const elapsed = Date.now() - lastProbeAtRef.current;
+      if (lastProbeAtRef.current > 0 && elapsed < RETRY_INTERVAL_MS) {
+        const remainingMs = RETRY_INTERVAL_MS - elapsed;
+        runningRef.current = true;
+        setOverlayVisible(true);
+        setState("waking");
+        startManualCooldown(remainingMs);
+        scheduleNextProbe(remainingMs, runProbe);
+        return;
+      }
       runningRef.current = true;
       attemptRef.current = 0;
       setAttempt(0);
       setFadingOut(false);
       void runProbe(force);
     },
-    [runProbe]
+    [runProbe, scheduleNextProbe, setOverlayVisible, startManualCooldown]
   );
 
   useEffect(() => {
@@ -204,7 +268,7 @@ export function BackendWakeupGate({
       setOverlayVisible(true);
       setState("waking");
       setAttempt(2);
-      setCountdownSec(12);
+      setCountdownSec(30);
       return () => {
         isMountedRef.current = false;
       };
@@ -224,9 +288,14 @@ export function BackendWakeupGate({
       const hidden = document.hidden;
       setTabHidden(hidden);
       if (hidden) {
-        clearTimers();
+        clearScheduleTimers();
       } else if (runningRef.current && !bootedRef.current) {
-        void runProbe(false);
+        const elapsed = Date.now() - lastProbeAtRef.current;
+        if (elapsed >= RETRY_INTERVAL_MS) {
+          void runProbe(false);
+        } else {
+          scheduleNextProbe(RETRY_INTERVAL_MS - elapsed, runProbe);
+        }
       }
     };
 
@@ -235,18 +304,23 @@ export function BackendWakeupGate({
 
     return () => {
       isMountedRef.current = false;
-      clearTimers();
+      clearAllTimers();
       window.removeEventListener("cq:backend-sleeping", onSleeping);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [clearTimers, isWarmCached, markBooted, runProbe, setOverlayVisible, startWakeupCycle]);
+  }, [
+    clearAllTimers,
+    clearScheduleTimers,
+    isWarmCached,
+    markBooted,
+    runProbe,
+    scheduleNextProbe,
+    setOverlayVisible,
+    startWakeupCycle,
+  ]);
 
   const handleManualCheck = () => {
-    if (manualCooldown) return;
-    setManualCooldown(true);
-    setTimeout(() => {
-      if (isMountedRef.current) setManualCooldown(false);
-    }, MANUAL_COOLDOWN_MS);
+    if (manualCooldownSec > 0) return;
     startWakeupCycle(true);
   };
 
@@ -255,8 +329,8 @@ export function BackendWakeupGate({
   const progressPct = isAwake
     ? 100
     : isPaused
-      ? 92
-      : Math.min(88, 16 + attempt * 15);
+      ? 94
+      : Math.min(90, 18 + attempt * 18);
   const message = isAwake
     ? "The studio is awake."
     : isPaused
@@ -301,15 +375,15 @@ export function BackendWakeupGate({
 
             {isPaused ? (
               <p className="cq-small" style={{ margin: 0, maxWidth: "38ch" }}>
-                Our cloud server or database may be paused on a free-tier schedule. Automatic checks
-                have stopped to protect capacity\u2014tap below to check again.
+                Our cloud server or database is still starting up (cold starts usually take around
+                1 min 30 sec). Automatic checks have paused\u2014tap below to check again.
               </p>
             ) : !isAwake ? (
               <p className="cq-small" style={{ margin: 0, maxWidth: "38ch" }}>
                 {tabHidden
                   ? "Paused while this tab is in the background."
                   : countdownSec > 0
-                    ? `Our server wakes on demand (usually 20\u201345 seconds). Next check in ${countdownSec}s \u00B7 Check ${attempt} of ${BACKOFF_SCHEDULE_MS.length}.`
+                    ? `Our server usually takes about 1 min 30 sec to wake up. Next check in ${countdownSec}s \u00B7 Check ${attempt} of ${BACKOFF_SCHEDULE_MS.length}.`
                     : "Checking connection to our studio workbench\u2026"}
               </p>
             ) : (
@@ -323,13 +397,13 @@ export function BackendWakeupGate({
                 <button
                   type="button"
                   className="cq-btn cq-btn--stitch cq-btn--sm"
-                  disabled={manualCooldown}
+                  disabled={manualCooldownSec > 0}
                   onClick={handleManualCheck}
                 >
                   <RefreshCw size={13} />
                   <span>
-                    {manualCooldown
-                      ? "Checking\u2026"
+                    {manualCooldownSec > 0
+                      ? `Check Now (${manualCooldownSec}s)`
                       : isPaused
                         ? "Try Waking Studio Again"
                         : "Check Now"}
@@ -339,7 +413,7 @@ export function BackendWakeupGate({
                   type="button"
                   className="cq-btn cq-btn--soft cq-btn--sm"
                   onClick={() => {
-                    clearTimers();
+                    clearAllTimers();
                     runningRef.current = false;
                     setOverlayVisible(false);
                     markBooted();

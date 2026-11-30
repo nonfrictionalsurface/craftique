@@ -5,8 +5,8 @@ const API_INTERNAL_URL = !rawApiUrl ? "http://127.0.0.1:4000" : /^https?:\/\//i.
 const PROXY_SECRET = (process.env.CRAFTIQUE_PROXY_SECRET ?? "").trim().replace(/^["']+|["']+$/g, "").trim();
 
 const WARM_CACHE_MS = 15_000;
-const SLEEP_CACHE_MS = 3_000;
-const PROBE_TIMEOUT_MS = 6_000;
+const SLEEP_CACHE_MS = 25_000;
+const PROBE_TIMEOUT_MS = 8_000;
 
 interface HealthSnapshot {
   ok: boolean;
