@@ -66,6 +66,7 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
               aria-current={pathname === item.href ? "page" : undefined}
             >
               {item.label}

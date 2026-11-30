@@ -13,6 +13,7 @@ import { CartProvider } from "@/components/CartContext";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ClientExperienceShell } from "@/components/ClientExperienceShell";
+import { BackendWakeupGate } from "@/components/BackendWakeupGate";
 import { ScrollStitchProgress } from "@/components/ScrollStitchProgress";
 import { ScrollRevealObserver } from "@/components/ScrollRevealObserver";
 
@@ -67,15 +68,19 @@ export default async function RootLayout({
       <body>
         <ThemeProvider>
           <div className="cq-paper-grain" aria-hidden="true" />
-          <ScrollStitchProgress />
-          <CartProvider>
-            <ClientExperienceShell />
-            <SiteHeader />
-            <main className="cq-main"><DemoRouteNotice />
-        {children}</main>
-            <SiteFooter />
-          </CartProvider>
-          <ScrollRevealObserver />
+          <BackendWakeupGate>
+            <ScrollStitchProgress />
+            <CartProvider>
+              <ClientExperienceShell />
+              <SiteHeader />
+              <main className="cq-main">
+                <DemoRouteNotice />
+                {children}
+              </main>
+              <SiteFooter />
+            </CartProvider>
+            <ScrollRevealObserver />
+          </BackendWakeupGate>
         </ThemeProvider>
       </body>
     </html>

@@ -5,23 +5,28 @@ import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { BloomLoader, StitchLoader } from "./BrandLoaders";
 
-const WARM_TTL_MS = 3 * 60_000; // Remember warm backend for 3 min to avoid extra pings
-const REVEAL_DELAY_MS = 650; // Never flash screen when backend responds fast
+const WARM_TTL_MS = 3 * 60_000;
+const REVEAL_DELAY_MS = 450;
 const MANUAL_COOLDOWN_MS = 4_000;
-const BACKOFF_SCHEDULE_MS = [4_000, 8_000, 14_000, 22_000, 30_000]; // 5 capped retries max
+const BACKOFF_SCHEDULE_MS = [4_000, 8_000, 14_000, 22_000, 30_000];
 
 const WAKE_MESSAGES = [
-  "Waking up the studio workbench…",
-  "Warming up the database…",
-  "Threading the needle…",
-  "Gathering handcrafted pieces…",
-  "Almost stitched together…",
+  "Waking up the studio workbench\u2026",
+  "Warming up the database\u2026",
+  "Threading the needle\u2026",
+  "Gathering handcrafted pieces\u2026",
+  "Almost stitched together\u2026",
 ];
 
 type GateState = "idle" | "waking" | "paused" | "awake";
 
-export function BackendWakeupGate() {
+export function BackendWakeupGate({
+  children,
+}: {
+  children?: React.ReactNode;
+}) {
   const router = useRouter();
+  const [booted, setBooted] = useState(false);
   const [visible, setVisible] = useState(false);
   const [fadingOut, setFadingOut] = useState(false);
   const [state, setState] = useState<GateState>("idle");
@@ -32,10 +37,22 @@ export function BackendWakeupGate() {
 
   const runningRef = useRef(false);
   const isMountedRef = useRef(true);
+  const visibleRef = useRef(false);
+  const bootedRef = useRef(false);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attemptRef = useRef(0);
+
+  const setOverlayVisible = useCallback((next: boolean) => {
+    visibleRef.current = next;
+    setVisible(next);
+  }, []);
+
+  const markBooted = useCallback(() => {
+    bootedRef.current = true;
+    setBooted(true);
+  }, []);
 
   const clearTimers = useCallback(() => {
     if (retryTimerRef.current) {
@@ -79,16 +96,15 @@ export function BackendWakeupGate() {
 
       clearTimers();
 
-      // Delay showing overlay on very first check so a warm backend never flashes
-      if (attemptRef.current === 0 && !visible) {
+      if (attemptRef.current === 0 && !visibleRef.current) {
         revealTimerRef.current = setTimeout(() => {
           if (isMountedRef.current && runningRef.current) {
-            setVisible(true);
+            setOverlayVisible(true);
             setState("waking");
           }
         }, REVEAL_DELAY_MS);
       } else {
-        setVisible(true);
+        setOverlayVisible(true);
         setState("waking");
       }
 
@@ -111,7 +127,7 @@ export function BackendWakeupGate() {
         attemptRef.current = 0;
         markWarm();
 
-        if (visible || state === "waking" || state === "paused") {
+        if (visibleRef.current) {
           setState("awake");
           setCountdownSec(0);
           router.refresh();
@@ -120,23 +136,24 @@ export function BackendWakeupGate() {
             setFadingOut(true);
             setTimeout(() => {
               if (!isMountedRef.current) return;
-              setVisible(false);
+              setOverlayVisible(false);
               setFadingOut(false);
               setState("idle");
-            }, 650);
-          }, 700);
+              // Mount storefront & start LogoReveal from frame 0 right as wakeup screen clears
+              markBooted();
+            }, 420);
+          }, 520);
         } else {
           setState("idle");
+          markBooted();
         }
         return;
       }
 
-      // Backend is asleep -> reveal wake-up screen and schedule capped backoff
-      setVisible(true);
+      setOverlayVisible(true);
       const nextRetryIdx = attemptRef.current;
 
       if (nextRetryIdx >= BACKOFF_SCHEDULE_MS.length) {
-        // Hard stop: never spam free-tier quotas indefinitely
         runningRef.current = false;
         setState("paused");
         setCountdownSec(0);
@@ -164,7 +181,7 @@ export function BackendWakeupGate() {
         void runProbe(false);
       }, waitMs);
     },
-    [clearTimers, markWarm, router, state, visible]
+    [clearTimers, markBooted, markWarm, router, setOverlayVisible]
   );
 
   const startWakeupCycle = useCallback(
@@ -182,10 +199,9 @@ export function BackendWakeupGate() {
   useEffect(() => {
     isMountedRef.current = true;
 
-    // Optional preview mode via ?wakeup=preview (zero network calls)
     const params = new URLSearchParams(window.location.search);
     if (params.get("wakeup") === "preview") {
-      setVisible(true);
+      setOverlayVisible(true);
       setState("waking");
       setAttempt(2);
       setCountdownSec(12);
@@ -194,7 +210,9 @@ export function BackendWakeupGate() {
       };
     }
 
-    if (!isWarmCached()) {
+    if (isWarmCached()) {
+      markBooted();
+    } else {
       startWakeupCycle(false);
     }
 
@@ -207,7 +225,7 @@ export function BackendWakeupGate() {
       setTabHidden(hidden);
       if (hidden) {
         clearTimers();
-      } else if (runningRef.current && state === "waking") {
+      } else if (runningRef.current && !bootedRef.current) {
         void runProbe(false);
       }
     };
@@ -221,7 +239,7 @@ export function BackendWakeupGate() {
       window.removeEventListener("cq:backend-sleeping", onSleeping);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [clearTimers, isWarmCached, runProbe, startWakeupCycle, state]);
+  }, [clearTimers, isWarmCached, markBooted, runProbe, setOverlayVisible, startWakeupCycle]);
 
   const handleManualCheck = () => {
     if (manualCooldown) return;
@@ -231,8 +249,6 @@ export function BackendWakeupGate() {
     }, MANUAL_COOLDOWN_MS);
     startWakeupCycle(true);
   };
-
-  if (!visible) return null;
 
   const isAwake = state === "awake";
   const isPaused = state === "paused";
@@ -248,74 +264,94 @@ export function BackendWakeupGate() {
       : WAKE_MESSAGES[Math.min(WAKE_MESSAGES.length - 1, attempt)]!;
 
   return (
-    <div
-      className={`cq-wakeup${fadingOut ? " is-gone" : ""}`}
-      role="status"
-      aria-live="polite"
-    >
-      <div className="cq-wakeup-card cq-card cq-card--stitched">
-        <BloomLoader size={108} done={isAwake} label="" />
+    <>
+      {booted ? children : null}
 
-        <p className="cq-eyebrow" style={{ marginBottom: 0 }}>
-          {isAwake ? "Connected" : isPaused ? "Studio Standby" : "Waking Backend"}
-        </p>
+      {!booted && !visible && (
+        <div
+          aria-busy="true"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9998,
+            background: "var(--cq-bg, var(--cq-linen, #FAF5EF))",
+          }}
+        />
+      )}
 
-        <h2 className="cq-h3" style={{ fontStyle: "italic" }}>
-          {message}
-        </h2>
+      {visible && (
+        <div
+          className={`cq-wakeup${fadingOut ? " is-gone" : ""}`}
+          role="status"
+          aria-live="polite"
+          style={{ zIndex: 9999 }}
+        >
+          <div className="cq-wakeup-card cq-card cq-card--stitched">
+            <BloomLoader size={108} done={isAwake} label="" />
 
-        <StitchLoader progress={progressPct} width={260} />
+            <p className="cq-eyebrow" style={{ marginBottom: 0 }}>
+              {isAwake ? "Connected" : isPaused ? "Studio Standby" : "Waking Backend"}
+            </p>
 
-        {isPaused ? (
-          <p className="cq-small" style={{ margin: 0, maxWidth: "38ch" }}>
-            Our cloud server or database may be paused on a free-tier schedule. Automatic checks
-            have stopped to protect capacity—tap below to check again.
-          </p>
-        ) : !isAwake ? (
-          <p className="cq-small" style={{ margin: 0, maxWidth: "38ch" }}>
-            {tabHidden
-              ? "Paused while this tab is in the background."
-              : countdownSec > 0
-                ? `Our server wakes on demand (usually 20–45 seconds). Next check in ${countdownSec}s · Check ${attempt} of ${BACKOFF_SCHEDULE_MS.length}.`
-                : "Checking connection to our studio workbench…"}
-          </p>
-        ) : (
-          <p className="cq-small" style={{ margin: 0 }}>
-            Loading fresh handcrafted pieces…
-          </p>
-        )}
+            <h2 className="cq-h3" style={{ fontStyle: "italic" }}>
+              {message}
+            </h2>
 
-        {!isAwake && (
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-            <button
-              type="button"
-              className="cq-btn cq-btn--stitch cq-btn--sm"
-              disabled={manualCooldown}
-              onClick={handleManualCheck}
-            >
-              <RefreshCw size={13} />
-              <span>
-                {manualCooldown
-                  ? "Checking…"
-                  : isPaused
-                    ? "Try Waking Studio Again"
-                    : "Check Now"}
-              </span>
-            </button>
-            <button
-              type="button"
-              className="cq-btn cq-btn--soft cq-btn--sm"
-              onClick={() => {
-                clearTimers();
-                runningRef.current = false;
-                setVisible(false);
-              }}
-            >
-              Browse Offline Preview
-            </button>
+            <StitchLoader progress={progressPct} width={260} />
+
+            {isPaused ? (
+              <p className="cq-small" style={{ margin: 0, maxWidth: "38ch" }}>
+                Our cloud server or database may be paused on a free-tier schedule. Automatic checks
+                have stopped to protect capacity\u2014tap below to check again.
+              </p>
+            ) : !isAwake ? (
+              <p className="cq-small" style={{ margin: 0, maxWidth: "38ch" }}>
+                {tabHidden
+                  ? "Paused while this tab is in the background."
+                  : countdownSec > 0
+                    ? `Our server wakes on demand (usually 20\u201345 seconds). Next check in ${countdownSec}s \u00B7 Check ${attempt} of ${BACKOFF_SCHEDULE_MS.length}.`
+                    : "Checking connection to our studio workbench\u2026"}
+              </p>
+            ) : (
+              <p className="cq-small" style={{ margin: 0 }}>
+                Opening the studio\u2026
+              </p>
+            )}
+
+            {!isAwake && (
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+                <button
+                  type="button"
+                  className="cq-btn cq-btn--stitch cq-btn--sm"
+                  disabled={manualCooldown}
+                  onClick={handleManualCheck}
+                >
+                  <RefreshCw size={13} />
+                  <span>
+                    {manualCooldown
+                      ? "Checking\u2026"
+                      : isPaused
+                        ? "Try Waking Studio Again"
+                        : "Check Now"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="cq-btn cq-btn--soft cq-btn--sm"
+                  onClick={() => {
+                    clearTimers();
+                    runningRef.current = false;
+                    setOverlayVisible(false);
+                    markBooted();
+                  }}
+                >
+                  Browse Offline Preview
+                </button>
+              </div>
+            )}
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </>
   );
 }

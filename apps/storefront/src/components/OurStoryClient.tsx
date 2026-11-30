@@ -68,8 +68,10 @@ const BRAND_SWATCHES = [
 
 export function OurStoryClient({
   cmsHtml,
+  cmsSlot,
 }: {
   cmsHtml?: string | null;
+  cmsSlot?: React.ReactNode;
 }) {
   const { showToast } = useCart();
   const [activePart, setActivePart] = useState<string | null>(null);
@@ -103,6 +105,7 @@ export function OurStoryClient({
             </p>
           </header>
 
+          {cmsSlot}
           {cmsHtml && (
             <div className="cq-card cq-card--stitched" style={{ marginBottom: 32 }}>
               <div className="cq-prose" dangerouslySetInnerHTML={{ __html: cmsHtml }} />
