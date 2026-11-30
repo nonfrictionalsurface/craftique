@@ -18,6 +18,7 @@ import { ScrollStitchProgress } from "@/components/ScrollStitchProgress";
 import { ScrollRevealObserver } from "@/components/ScrollRevealObserver";
 
 import "@/styles/demo-notice.css";
+import "@/styles/mobile-responsive.css";
 import { DemoRouteNotice } from "@/components/DemoRouteNotice";
 
 export const metadata: Metadata = {
