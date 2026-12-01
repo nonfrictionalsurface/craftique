@@ -13,10 +13,18 @@ export interface ApiEnvelope<T> {
   };
 }
 
-/**
- * Server-side public read fetcher using X-SSR-Internal-Key + 60s Next.js tag cache.
- * Zero cookies, zero PII — strictly for public Storefront SSR routes.
- */
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export async function ssrFetch<T>(
   path: string,
   tags: RevalidateTag[]
@@ -56,13 +64,26 @@ function notifyBackendSleeping(): void {
   }
 }
 
-/**
- * Client-side same-origin fetch through /api/v1/* with automatic X-CSRF-Token injection.
- */
-export async function clientApi<T>(
-  path: string,
-  init?: RequestInit & { idempotencyKey?: string }
-): Promise<ApiEnvelope<T>> {
+let inFlightRefresh: Promise<boolean> | null = null;
+
+async function trySilentRefresh(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (!readCsrfCookie()) return false;
+  if (!inFlightRefresh) {
+    inFlightRefresh = fetch("/api/v1/auth/refresh", {
+      method: "POST",
+      credentials: "same-origin",
+    })
+      .then((r) => r.ok)
+      .catch(() => false)
+      .finally(() => {
+        inFlightRefresh = null;
+      });
+  }
+  return inFlightRefresh;
+}
+
+function buildClientHeaders(init?: RequestInit & { idempotencyKey?: string }): Headers {
   const headers = new Headers(init?.headers);
   if (init?.body && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
@@ -75,17 +96,39 @@ export async function clientApi<T>(
   if (init?.idempotencyKey) {
     headers.set("idempotency-key", init.idempotencyKey);
   }
+  return headers;
+}
+
+export async function clientApi<T>(
+  path: string,
+  init?: RequestInit & { idempotencyKey?: string }
+): Promise<ApiEnvelope<T>> {
+  const doFetch = () =>
+    fetch(`/api/v1${path}`, {
+      ...init,
+      headers: buildClientHeaders(init),
+      credentials: "same-origin",
+    });
 
   let res: Response;
   try {
-    res = await fetch(`/api/v1${path}`, {
-      ...init,
-      headers,
-      credentials: "same-origin",
-    });
+    res = await doFetch();
   } catch {
     notifyBackendSleeping();
-    throw new Error("The studio backend is waking up. Please wait a moment.");
+    throw new ApiError("The studio backend is waking up. Please wait a moment.", 503, "WAKING");
+  }
+
+  // Silently rotate expired 15m access cookie once if the shopper has an active session
+  if (
+    res.status === 401 &&
+    !path.startsWith("/auth/refresh") &&
+    !path.startsWith("/auth/magic-link") &&
+    !path.startsWith("/auth/logout")
+  ) {
+    const refreshed = await trySilentRefresh();
+    if (refreshed) {
+      res = await doFetch();
+    }
   }
 
   if (res.status === 502 || res.status === 503 || res.status === 504) {
@@ -94,17 +137,53 @@ export async function clientApi<T>(
 
   const payload = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const msg =
-      (payload as { message?: string }).message ??
-      "Something came loose. Please try again.";
-    throw new Error(msg);
+    const body = payload as { message?: string; error?: string };
+    const msg = body.message ?? "Something came loose. Please try again.";
+    throw new ApiError(msg, res.status, body.error);
   }
   return payload as ApiEnvelope<T>;
 }
 
+export async function downloadAuthorizedPdf(
+  apiPath: string,
+  filename: string
+): Promise<void> {
+  const fetchPdf = () =>
+    fetch(`/api/v1${apiPath}`, {
+      method: "GET",
+      credentials: "same-origin",
+    });
+
+  let res = await fetchPdf();
+  if (res.status === 401) {
+    const refreshed = await trySilentRefresh();
+    if (refreshed) {
+      res = await fetchPdf();
+    }
+  }
+  if (!res.ok) {
+    const payload = await res.json().catch(() => ({}));
+    const body = payload as { message?: string; error?: string };
+    throw new ApiError(
+      body.message ?? "Please sign in again to download this document.",
+      res.status,
+      body.error
+    );
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export function formatInr(amount: string | number): string {
   const num = typeof amount === "string" ? Number.parseFloat(amount) : amount;
-  if (!Number.isFinite(num)) return "₹0";
+  if (!Number.isFinite(num)) return "\u20B90";
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",

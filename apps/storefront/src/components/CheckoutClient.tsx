@@ -291,15 +291,22 @@ export function CheckoutClient({
             )}
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-              <a
-                href={activeLock.checkoutUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="cq-btn cq-btn--stitch"
-              >
-                <span>Proceed to Hosted Payment</span>
-                <ExternalLink size={14} />
-              </a>
+              {activeLock.checkoutUrl.includes("/checkout/demo-pay") ? (
+                <a href={activeLock.checkoutUrl} className="cq-btn cq-btn--stitch">
+                  <span>Complete Demo Payment</span>
+                  <ExternalLink size={14} />
+                </a>
+              ) : (
+                <a
+                  href={activeLock.checkoutUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="cq-btn cq-btn--stitch"
+                >
+                  <span>Proceed to Hosted Payment</span>
+                  <ExternalLink size={14} />
+                </a>
+              )}
 
               <Link
                 href={`/checkout/success?order=${encodeURIComponent(activeLock.orderNumber)}`}

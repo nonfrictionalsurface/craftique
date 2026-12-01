@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, ExternalLink, FileDown } from "lucide-react";
-import { clientApi, formatInr } from "@/lib/api";
+import { ApiError, clientApi, downloadAuthorizedPdf, formatInr } from "@/lib/api";
 import type { CustomerQuote, QuoteCheckoutInitiateResponse } from "@/lib/types";
 import { useCart } from "@/components/CartContext";
 import { BloomLoader, MiniSpinner } from "@/components/BrandLoaders";
@@ -16,6 +16,7 @@ export default function QuoteDetailPage() {
   const [quote, setQuote] = useState<CustomerQuote | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [unauthorized, setUnauthorized] = useState(false);
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [revisionReason, setRevisionReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,10 +25,14 @@ export default function QuoteDetailPage() {
   const loadQuote = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setUnauthorized(false);
     try {
       const res = await clientApi<CustomerQuote>(`/quotes/${params.id}`);
       setQuote(res.data);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setUnauthorized(true);
+      }
       setError(err instanceof Error ? err.message : "Quote not found.");
     } finally {
       setLoading(false);
@@ -108,14 +113,24 @@ export default function QuoteDetailPage() {
         <div className="cq-wrap" style={{ maxWidth: 600 }}>
           <div className="cq-card" style={{ textAlign: "center", padding: 44 }}>
             <h1 className="cq-h2" style={{ marginBottom: 12 }}>
-              Quote Unavailable
+              {unauthorized ? "Sign in to view this quote" : "Quote Unavailable"}
             </h1>
             <p className="cq-small" style={{ marginBottom: 20 }}>
-              {error ?? "Could not find this commission quote."}
+              {unauthorized
+                ? "Please sign in with the email used for your commission request."
+                : error ?? "Could not find this commission quote."}
             </p>
-            <Link href="/account" className="cq-btn cq-btn--soft">
-              Back to Account
-            </Link>
+            <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+              {unauthorized ? (
+                <Link href="/login" className="cq-btn cq-btn--stitch">
+                  Sign In
+                </Link>
+              ) : (
+                <Link href="/account" className="cq-btn cq-btn--soft">
+                  Back to Account
+                </Link>
+              )}
+            </div>
           </div>
         </div>
       </section>
@@ -249,28 +264,41 @@ export default function QuoteDetailPage() {
           {paymentLink && (
             <div className="cq-alert cq-alert--sage" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
               <span>Hosted payment link ready for {formatInr(paymentLink.amount)}.</span>
-              <a
-                href={paymentLink.checkoutUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="cq-btn cq-btn--stitch cq-btn--sm"
-              >
-                <span>Open Payment Gateway</span>
-                <ExternalLink size={14} />
-              </a>
+              {paymentLink.checkoutUrl.includes("/checkout/demo-pay") ? (
+                <a href={paymentLink.checkoutUrl} className="cq-btn cq-btn--stitch cq-btn--sm">
+                  <span>Complete Demo Payment</span>
+                  <ExternalLink size={14} />
+                </a>
+              ) : (
+                <a
+                  href={paymentLink.checkoutUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="cq-btn cq-btn--stitch cq-btn--sm"
+                >
+                  <span>Open Payment Gateway</span>
+                  <ExternalLink size={14} />
+                </a>
+              )}
             </div>
           )}
 
           <div>
-            <a
-              href={`/api/v1/quotes/${quote.id}/invoice`}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
               className="cq-btn cq-btn--soft cq-btn--sm"
+              onClick={() =>
+                void downloadAuthorizedPdf(
+                  `/quotes/${quote.id}/invoice`,
+                  `${quote.quoteNumber}-invoice.pdf`
+                ).catch((err) => {
+                  showToast(err instanceof Error ? err.message : "Could not download invoice.");
+                })
+              }
             >
               <FileDown size={14} />
               <span>Download PDF Invoice</span>
-            </a>
+            </button>
           </div>
         </div>
       </div>

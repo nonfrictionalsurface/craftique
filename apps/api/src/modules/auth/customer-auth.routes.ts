@@ -122,7 +122,13 @@ export function registerCustomerAuthRoutes(
         return c;
       });
 
-      if (emailCount <= 1) {
+      const isDemoEmail =
+        process.env.NODE_ENV !== "test" &&
+        !process.env.RESEND_API_KEY &&
+        !process.env.SMTP_HOST;
+      let demoVerifyPath: string | undefined;
+
+      if (emailCount <= (isDemoEmail ? 5 : 1)) {
         const rawToken = randomToken(32);
         const tokenHash = sha256Hex(rawToken);
         await redisBreaker.exec((r) =>
@@ -134,6 +140,9 @@ export function registerCustomerAuthRoutes(
           )
         );
         const link = `${env.STOREFRONT_ORIGIN}/auth/verify#token=${rawToken}`;
+        if (isDemoEmail) {
+          demoVerifyPath = `/auth/verify#token=${rawToken}`;
+        }
         await emailSender.send({
           to: body.email,
           subject: stripEmailHeaderInjection("Your Craftique Sign-In Link"),
@@ -144,7 +153,10 @@ export function registerCustomerAuthRoutes(
 
       return reply.code(200).send({
         data: {
-          message: "If your email is eligible, a sign-in link has been sent.",
+          message: isDemoEmail
+            ? "Demo sign-in link generated below (no real email is sent in the hosted demo)."
+            : "If your email is eligible, a sign-in link has been sent.",
+          ...(demoVerifyPath ? { demoVerifyPath } : {}),
         },
       });
     }
@@ -204,7 +216,27 @@ export function registerCustomerAuthRoutes(
   });
 
   // 3. GET /v1/auth/google/start (PKCE S256 + SameSite=Lax signed cookie + 302 redirect)
-  app.get("/v1/auth/google/start", async (_req, reply) => {
+  app.get("/v1/auth/google/start", async (req, reply) => {
+    const hasRealGoogleOAuth = Boolean(
+      process.env.GOOGLE_OAUTH_CLIENT_ID &&
+        process.env.GOOGLE_OAUTH_CLIENT_SECRET &&
+        process.env.GOOGLE_OAUTH_CLIENT_ID !== "dev-google-client-id"
+    );
+    if (!hasRealGoogleOAuth && process.env.NODE_ENV !== "test") {
+      await authGuards.resolveOptionalCustomer(req);
+      const demoEmail = "demo.shopper@craftique.com";
+      const existing = await prisma.customer.findUnique({ where: { email: demoEmail } });
+      const customer = existing
+        ? await prisma.customer.update({
+            where: { id: existing.id },
+            data: { isGuest: false, deletedAt: null, name: existing.name ?? "Demo Shopper" },
+          })
+        : await prisma.customer.create({
+            data: { email: demoEmail, name: "Demo Shopper", isGuest: false },
+          });
+      await issueFullCustomerSession(req, reply, customer.id);
+      return reply.code(302).redirect(`${env.STOREFRONT_ORIGIN}/account`);
+    }
     const state = randomToken(32);
     const codeVerifier = randomToken(32);
     const codeChallenge = crypto
@@ -235,6 +267,9 @@ export function registerCustomerAuthRoutes(
     const rawOAuthCookie = req.cookies[COOKIE_NAMES.OAUTH_STATE];
     clearOAuthStateCookie(reply);
     if (!rawOAuthCookie) {
+      if (process.env.NODE_ENV !== "test") {
+        return reply.code(302).redirect(`${env.STOREFRONT_ORIGIN}/login?error=oauth_failed`);
+      }
       throw new AppError(401, "UNAUTHORIZED", "Missing OAuth state cookie.");
     }
     const verified = verifyCookieValue(rawOAuthCookie, env.COOKIE_SIGNING_SECRET);

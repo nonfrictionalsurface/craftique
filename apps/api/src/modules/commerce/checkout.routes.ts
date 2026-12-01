@@ -1,3 +1,5 @@
+import { z } from "zod";
+import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {
@@ -406,4 +408,116 @@ export function registerCheckoutRoutes(
     const released = await releaseQuoteLock(redisBreaker, body.quoteId, phase, ownerId);
     return reply.code(200).send({ data: { released } });
   });
+
+  // 3. POST /v1/checkout/demo-confirm (Settles simulated MockPaymentProvider sessions in demo mode)
+  app.post("/v1/checkout/demo-confirm", async (req, reply) => {
+    await authGuards.resolveOptionalCustomer(req);
+    const hasLiveStripe = Boolean(process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_SECRET_KEY.includes("dev"));
+    const hasLiveRazorpay = Boolean(process.env.RAZORPAY_KEY_SECRET && !process.env.RAZORPAY_KEY_SECRET.includes("dev"));
+    if (hasLiveStripe && hasLiveRazorpay) {
+      throw new AppError(403, "FORBIDDEN", "Simulated payment confirmation is disabled in live mode.");
+    }
+
+    const body = z
+      .object({
+        gatewaySessionId: z.string().trim().min(8).max(160),
+      })
+      .strict()
+      .parse(req.body);
+
+    if (!body.gatewaySessionId.startsWith("cs_test_") && !body.gatewaySessionId.startsWith("plink_test_")) {
+      throw new AppError(400, "VALIDATION_ERROR", "Only demo payment sessions can be confirmed here.");
+    }
+
+    const payment = await prisma.payment.findFirst({
+      where: { gatewaySessionId: body.gatewaySessionId },
+      include: {
+        order: { include: { items: true } },
+        quote: true,
+      },
+    });
+
+    if (!payment) {
+      throw new AppError(404, "NOT_FOUND", "Demo payment session not found.");
+    }
+
+    if (payment.status === "SUCCEEDED") {
+      return reply.code(200).send({
+        data: {
+          settled: true,
+          paymentId: payment.id,
+          orderNumber: payment.order?.orderNumber ?? null,
+          quoteId: payment.quoteId ?? null,
+        },
+      });
+    }
+
+    const demoTxId = `demo_tx_${crypto.randomBytes(8).toString("hex")}`;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: "SUCCEEDED",
+          gatewayTxId: demoTxId,
+        },
+      });
+
+      if (payment.paymentType === "STANDARD_ORDER" && payment.order) {
+        await tx.order.update({
+          where: { id: payment.order.id },
+          data: {
+            status: "PAID",
+            
+          },
+        });
+        for (const item of payment.order.items) {
+          await tx.variant.updateMany({
+            where: { id: item.variantId, inventoryCount: { gte: item.quantity } },
+            data: { inventoryCount: { decrement: item.quantity } },
+          });
+        }
+      } else if (payment.paymentType === "QUOTE_DEPOSIT" && payment.quote) {
+        await tx.quote.update({
+          where: { id: payment.quote.id },
+          data: {
+            status: "DEPOSIT_PAID",
+            
+          },
+        });
+      } else if (payment.paymentType === "QUOTE_FINAL_BALANCE" && payment.quote) {
+        await tx.quote.update({
+          where: { id: payment.quote.id },
+          data: {
+            status: "COMPLETED",
+            
+          },
+        });
+      }
+    });
+
+    if (payment.paymentType === "STANDARD_ORDER" && payment.order) {
+      const variantIds = payment.order.items.map((i) => i.variantId);
+      await releaseVariantLocks(redisBreaker, payment.order.customerId, variantIds).catch(() => {});
+      await redisBreaker.exec(async (r) => {
+        await r.del(`cart:${payment.order!.customerId}`);
+        if (req.guestSessionId) {
+          await r.del(`cart:${req.guestSessionId}`);
+        }
+      }).catch(() => {});
+    } else if (payment.quoteId && req.customerAuth?.sub) {
+      const phase = payment.paymentType === "QUOTE_DEPOSIT" ? "DEPOSIT" : "FINAL_BALANCE";
+      await releaseQuoteLock(redisBreaker, payment.quoteId, phase, req.customerAuth.sub).catch(() => {});
+    }
+
+    return reply.code(200).send({
+      data: {
+        settled: true,
+        paymentId: payment.id,
+        orderNumber: payment.order?.orderNumber ?? null,
+        quoteId: payment.quoteId ?? null,
+      },
+    });
+  });
+
 }

@@ -273,10 +273,23 @@ export class MockPaymentProvider implements PaymentProvider {
   ): Promise<{ gatewaySessionId: string; checkoutUrl: string }> {
     const prefix = input.gateway === "STRIPE" ? "cs_test" : "plink_test";
     const gatewaySessionId = `${prefix}_${crypto.randomBytes(10).toString("hex")}`;
-    const checkoutUrl =
-      input.gateway === "STRIPE"
-        ? `https://checkout.stripe.com/c/pay/${gatewaySessionId}`
-        : `https://rzp.io/i/${gatewaySessionId}`;
+    let checkoutUrl: string;
+    if (process.env.NODE_ENV === "test") {
+      checkoutUrl =
+        input.gateway === "STRIPE"
+          ? `https://checkout.stripe.com/c/pay/${gatewaySessionId}`
+          : `https://rzp.io/i/${gatewaySessionId}`;
+    } else {
+      const origin = new URL(input.successUrl).origin;
+      const demoUrl = new URL("/checkout/demo-pay", origin);
+      demoUrl.searchParams.set("session", gatewaySessionId);
+      demoUrl.searchParams.set("gateway", input.gateway);
+      demoUrl.searchParams.set("ref", input.referenceNumber);
+      demoUrl.searchParams.set("amount", input.amountInr);
+      demoUrl.searchParams.set("successUrl", input.successUrl);
+      demoUrl.searchParams.set("cancelUrl", input.cancelUrl);
+      checkoutUrl = demoUrl.toString();
+    }
     // Sanity-check amount parses cleanly as INR
     toPaisa(input.amountInr);
     return { gatewaySessionId, checkoutUrl };

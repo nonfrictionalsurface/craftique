@@ -1,32 +1,47 @@
 "use client";
-import { DemoNotice } from "@/components/DemoNotice";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Mail, Sparkles } from "lucide-react";
+import { ArrowRight, Mail, Sparkles } from "lucide-react";
 import { clientApi } from "@/lib/api";
 import { MiniSpinner } from "@/components/BrandLoaders";
+import { DemoNotice } from "@/components/DemoNotice";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
+  const [demoVerifyPath, setDemoVerifyPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("error") === "oauth_failed") {
+      setError("Google sign-in session expired. Please try signing in again.");
+    }
+  }, []);
 
   const handleMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
+    setDemoVerifyPath(null);
     try {
-      const res = await clientApi<{ message: string }>("/auth/magic-link", {
-        method: "POST",
-        body: JSON.stringify({
-          email: email.trim(),
-          ...(name.trim() ? { name: name.trim() } : {}),
-        }),
-      });
+      const res = await clientApi<{ message: string; demoVerifyPath?: string }>(
+        "/auth/magic-link",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            email: email.trim(),
+            ...(name.trim() ? { name: name.trim() } : {}),
+          }),
+        }
+      );
       setSentMessage(res.data.message);
+      if (res.data.demoVerifyPath) {
+        setDemoVerifyPath(res.data.demoVerifyPath);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to send sign-in link.");
     } finally {
@@ -48,19 +63,30 @@ export default function LoginPage() {
           </p>
 
           {sentMessage ? (
-            <div className="cq-alert cq-alert--sage" style={{ flexDirection: "column", gap: 10 }}>
+            <div className="cq-alert cq-alert--sage" style={{ flexDirection: "column", gap: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <Sparkles size={18} />
-                <strong>Check your inbox</strong>
+                <strong>{demoVerifyPath ? "Demo sign-in link ready" : "Check your inbox"}</strong>
               </div>
               <p style={{ margin: 0 }}>{sentMessage}</p>
-              <button
-                type="button"
-                className="cq-btn cq-btn--soft cq-btn--sm"
-                onClick={() => setSentMessage(null)}
-              >
-                Use a different email
-              </button>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                {demoVerifyPath && (
+                  <a href={demoVerifyPath} className="cq-btn cq-btn--stitch cq-btn--sm">
+                    <span>Complete Demo Sign-In</span>
+                    <ArrowRight size={14} />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="cq-btn cq-btn--soft cq-btn--sm"
+                  onClick={() => {
+                    setSentMessage(null);
+                    setDemoVerifyPath(null);
+                  }}
+                >
+                  Use a different email
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleMagicLink} style={{ display: "grid", gap: 16 }}>
@@ -100,7 +126,7 @@ export default function LoginPage() {
                 />
               </div>
 
-      <DemoNotice variant="signup" />
+              <DemoNotice variant="signup" />
               <button type="submit" className="cq-btn cq-btn--stitch" disabled={submitting}>
                 {submitting ? <MiniSpinner dark /> : <Mail size={15} />}
                 <span>Send Magic Sign-In Link</span>
@@ -115,7 +141,7 @@ export default function LoginPage() {
             className="cq-btn cq-btn--soft"
             style={{ width: "100%" }}
           >
-            Continue with Google
+            Continue with Google (Demo Account)
           </a>
 
           <p className="cq-small" style={{ marginTop: 22, marginBottom: 0, textAlign: "center" }}>

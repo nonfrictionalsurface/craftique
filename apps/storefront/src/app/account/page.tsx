@@ -12,7 +12,7 @@ import {
   ShieldAlert,
   Trash2,
 } from "lucide-react";
-import { clientApi, formatInr } from "@/lib/api";
+import { clientApi, downloadAuthorizedPdf, formatInr } from "@/lib/api";
 import type {
   CustomerCommissionRequest,
   CustomerOrder,
@@ -317,15 +317,21 @@ export default function AccountHubPage() {
                   )}
 
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-                    <a
-                      href={`/api/v1/orders/${ord.id}/receipt`}
+                    <button
+                      type="button"
                       className="cq-btn cq-btn--soft cq-btn--sm"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      onClick={() =>
+                        void downloadAuthorizedPdf(
+                          `/orders/${ord.id}/receipt`,
+                          `${ord.orderNumber}-receipt.pdf`
+                        ).catch((err) => {
+                          showToast(err instanceof Error ? err.message : "Could not download receipt.");
+                        })
+                      }
                     >
                       <FileDown size={14} />
                       <span>Download PDF Receipt</span>
-                    </a>
+                    </button>
 
                     {ord.status === "PAID" && !profile.readOnly && (
                       <button
